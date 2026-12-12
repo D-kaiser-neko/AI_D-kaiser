@@ -113,7 +113,7 @@ fn main() {
     for p in ["x/ky02_1.txt.scn","a.scn","a.bin",".hidden","noext","UPPER.TXT.SCN","a.b.c"].iter() {
         println!("OUTNAME\t{}\t{}", p, default_out_name(p));
     }
-    for pat in ["*.scn","*.txt.scn","**/*.scn","sub/*","?.scn","[wx]*.txt","weird[1].scn","weird[[]1].scn","**","sub/","nomatch*"].iter() {
+    for pat in ["*.scn","*.txt.scn","**/*.scn","sub/*","?.scn","[wx]*.txt","weird[1].scn","weird[[]1].scn","**","sub/","sub/**","./**","nomatch*"].iter() {
         println!("GLOB\t{}\t{}", pat, esc(&glob_expand(pat).join("\u{1e}")));
     }
     let battery: Vec<Vec<&str>> = vec![
@@ -252,7 +252,8 @@ def main():
     for tag, kw in [("plain",{}),("index",{"index":True}),("jp",{"jp":True}),
                     ("keep",{"keep_empty":True}),("esc",{"escape_newlines":True}),
                     ("all",{"index":True,"jp":True,"keep_empty":True,"escape_newlines":True})]:
-        ns = Namespace(index=False, jp=False, keep_empty=False, escape_newlines=False, **kw)
+        kd = dict(index=False, jp=False, keep_empty=False, escape_newlines=False); kd.update(kw)
+        ns = Namespace(**kd)
         want = esc("\x1e".join(ref.iter_lines(basic, ns)))
         check("LINES "+tag, LINES.get(tag), want)
     big = ref.extract_strings(os.path.join(tdir,"big.scn"))
@@ -264,7 +265,7 @@ def main():
         check("OUTNAME "+p, OUTNAME.get(p), ref.default_out_name(p))
 
     cwd = os.getcwd(); os.chdir(tdir)
-    for pat in ["*.scn","*.txt.scn","**/*.scn","sub/*","?.scn","[wx]*.txt","weird[1].scn","weird[[]1].scn","**","sub/","nomatch*"]:
+    for pat in ["*.scn","*.txt.scn","**/*.scn","sub/*","?.scn","[wx]*.txt","weird[1].scn","weird[[]1].scn","**","sub/","sub/**","./**","nomatch*"]:
         want = esc("\x1e".join(sorted(set(pglob.glob(pat, recursive=True)))))
         check("GLOB "+pat, GLOB.get(pat), want)
     os.chdir(cwd)

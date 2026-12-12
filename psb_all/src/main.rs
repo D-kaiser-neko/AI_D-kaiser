@@ -433,7 +433,7 @@ fn push_final(out: &mut Vec<String>, p: String, trailing: bool) {
     }
 }
 
-fn walk(prefix: &str, comps: &[&str], trailing: bool, out: &mut Vec<String>, depth: usize) {
+fn walk(prefix: &str, comps: &[&str], trailing: bool, out: &mut Vec<String>, depth: usize, star_emit: bool) {
     if depth > 64 {
         return;
     }
@@ -447,8 +447,18 @@ fn walk(prefix: &str, comps: &[&str], trailing: bool, out: &mut Vec<String>, dep
     let c = comps[0];
     let rest = &comps[1..];
     if c == "**" {
-        // 零层目录：当前目录直接匹配剩余部分
-        walk(prefix, rest, trailing, out, depth + 1);
+        // 零层目录：当前目录直接匹配剩余部分；** 为末段时返回目录本身（带尾斜杠，与 Python 一致）
+        if rest.is_empty() {
+            if star_emit && !prefix.is_empty() && lexists(prefix) {
+                if prefix.ends_with('/') {
+                    out.push(prefix.to_string());
+                } else {
+                    out.push(format!("{}/", prefix));
+                }
+            }
+        } else {
+            walk(prefix, rest, trailing, out, depth + 1, true);
+        }
         for (name, isdir, issym) in list_dir(prefix) {
             if name.starts_with('.') {
                 continue; // 隐藏文件不参与通配
@@ -458,9 +468,9 @@ fn walk(prefix: &str, comps: &[&str], trailing: bool, out: &mut Vec<String>, dep
                 push_final(out, np.clone(), trailing);
             }
             if isdir && !issym {
-                walk(&np, comps, trailing, out, depth + 1); // 继续 **
+                walk(&np, comps, trailing, out, depth + 1, false); // 继续 **（不再重复输出目录本身）
             } else if !rest.is_empty() && is_dir(&np) {
-                walk(&np, rest, trailing, out, depth + 1); // 符号链接目录：** 不深入，但剩余部分可匹配
+                walk(&np, rest, trailing, out, depth + 1, true); // 符号链接目录：** 不深入，但剩余部分可匹配
             }
         }
     } else if has_magic(c) {
@@ -473,7 +483,7 @@ fn walk(prefix: &str, comps: &[&str], trailing: bool, out: &mut Vec<String>, dep
                 if rest.is_empty() {
                     push_final(out, np, trailing);
                 } else if is_dir(&np) {
-                    walk(&np, rest, trailing, out, depth + 1);
+                    walk(&np, rest, trailing, out, depth + 1, true);
                 }
             }
         }
@@ -484,7 +494,7 @@ fn walk(prefix: &str, comps: &[&str], trailing: bool, out: &mut Vec<String>, dep
                 push_final(out, np, trailing);
             }
         } else {
-            walk(&np, rest, trailing, out, depth + 1);
+            walk(&np, rest, trailing, out, depth + 1, true);
         }
     }
 }
@@ -501,7 +511,8 @@ pub fn glob_expand(pat: &str) -> Vec<String> {
     };
     let trailing = body.ends_with('/');
     let comps: Vec<&str> = body.split('/').filter(|s| !s.is_empty()).collect();
-    walk(root, &comps, trailing, &mut out, 0);
+    walk(root, &comps, trailing, &mut out, 0, true);
+    out.retain(|p| !p.is_empty());
     out.sort();
     out.dedup();
     out
