@@ -1,0 +1,10 @@
+[workspace]
+members = ["crates/pimg", "crates/amadeus-emote-loader"]
+default-members = ["crates/pimg", "crates/amadeus-emote-loader"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true

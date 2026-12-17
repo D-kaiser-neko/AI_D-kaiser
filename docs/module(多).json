@@ -1,0 +1,29 @@
+{
+  "krkr-pimg": {
+    "version": "0.1.0",
+    "type": "rust",
+    "entry": "krkr-pimg",
+    "subpath": "krkr_pimg_CG_merge",
+    "aliases": ["krkr-CG"],
+    "description": "krkr CG 合并",
+    "passthrough": true
+  },
+  "krkr-tjs": {
+    "version": "0.1.0",
+    "type": "rust",
+    "entry": "krkr-tjs",
+    "subpath": "tjs2Decompiler",
+    "aliases": ["tjs2"],
+    "description": "tjs2 反编译",
+    "passthrough": true
+  },
+  "krkr-voice": {
+    "version": "0.1.0",
+    "type": "rust",
+    "entry": "krkr-voice",
+    "subpath": "talk_to_voice",
+    "aliases": ["talk-to-voice"],
+    "description": "语音合成",
+    "passthrough": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "binde": {
+    "version": "0.1.0",
+    "type": "go",
+    "entry": "binde",
+    "aliases": ["binde解包", "解包"],
+    "description": "binde 二进制解包工具（解析 binwalk 输出按偏移切割提取）",
+    "passthrough": true
+  }
+}

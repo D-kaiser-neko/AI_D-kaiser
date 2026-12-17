@@ -1,0 +1,276 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# gf - Termux 下的 GitHub 加速工具
+# 依赖: git curl jq coreutils
+
+MIRRORS=(
+    "https://ghproxy.net/"
+    "https://ghfast.top/"
+    "https://gh-proxy.org/"
+    "https://ghproxy.link/"
+    "https://mirror.ghproxy.com/"
+    "https://gh-proxy.com/"
+)
+
+API_PROXY="https://eo.gh-proxy.cn/github/"
+ACCEL_PREFIX="https://gh-proxy.org/"
+PROBE_TIMEOUT="${GF_TIMEOUT:-6}"
+FORCE_MIRROR=""
+
+usage() {
+    local list="" i=1
+    for m in "${MIRRORS[@]}"; do
+        list="${list}  ${i}  ${m}"$'\n'
+        i=$((i + 1))
+    done
+    cat <<USAGE
+用法:
+  gf <url>                   默认 clone（竞速选镜像，完成后还原 remote）
+  gf clone <url> [参数]      同 git clone，自动加速并还原 remote
+  gf <raw URL>               竞速选镜像后下载到当前目录
+  gf <releases资产直链>      竞速选镜像后下载
+  gf <releases页面URL>       解析最新 Release
+  gf -a <releases页面URL>    解析全部 Releases
+  gf -N <任意命令>           强制用第 N 个镜像，跳过测速
+
+镜像编号（-N）:
+${list}
+示例:
+  gf https://github.com/user/repo
+  gf clone https://github.com/user/repo --depth 1
+  gf clone https://github.com/user/repo mydir
+  gf https://raw.githubusercontent.com/user/repo/main/install.sh
+  gf https://github.com/user/repo/releases/download/v1.0.0/file.zip
+  gf -3 clone https://github.com/user/repo
+
+环境变量:
+  GF_TIMEOUT=秒数   覆盖单个镜像探测超时（默认 6）
+USAGE
+}
+
+extract_repo() {
+    echo "$1" | sed -E 's#https?://github\.com/([^/]+/[^/]+).*#\1#'
+}
+
+strip_proxy() {
+    local url="$1"
+    url=$(echo "$url" | sed -E 's#^https?://[^/]+/(https?://github\.com/)#\1#')
+    url=$(echo "$url" | sed -E 's#^https?://[^/]+/(https?://raw\.githubusercontent\.com/)#\1#')
+    url=$(echo "$url" | sed -E 's#^https?://[^/]+/(github\.com/)#https://\1#')
+    url=$(echo "$url" | sed -E 's#^https?://[^/]+/(raw\.githubusercontent\.com/)#https://\1#')
+    echo "$url"
+}
+
+pick_best_mirror() {
+    local url="$1" mode="${2:-git}"
+    if [ -n "$FORCE_MIRROR" ]; then
+        echo "  🎯 强制使用: ${FORCE_MIRROR}" >&2
+        echo "$FORCE_MIRROR"; return
+    fi
+    local tmp idx=0 pids=()
+    tmp=$(mktemp -d)
+    for MIRROR in "${MIRRORS[@]}"; do
+        idx=$((idx + 1))
+        (
+            local test_url="${MIRROR}${url}" start end t code
+            start=$(date +%s%N)
+            if [ "$mode" = "git" ]; then
+                if timeout "$PROBE_TIMEOUT" git ls-remote --exit-code "$test_url" &>/dev/null; then
+                    end=$(date +%s%N); t=$(( (end - start) / 1000000 ))
+                    printf '%s %s\n' "$t" "$MIRROR" > "$tmp/ok_$idx"
+                else
+                    printf '%s\n' "$MIRROR" > "$tmp/fail_$idx"
+                fi
+            else
+                code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time "$PROBE_TIMEOUT" -r 0-0 "$test_url")
+                if [ "$code" = "200" ] || [ "$code" = "206" ]; then
+                    end=$(date +%s%N); t=$(( (end - start) / 1000000 ))
+                    printf '%s %s\n' "$t" "$MIRROR" > "$tmp/ok_$idx"
+                else
+                    printf '%s\n' "$MIRROR" > "$tmp/fail_$idx"
+                fi
+            fi
+        ) &
+        pids+=($!)
+    done
+
+    local best="" max_ticks=$(( PROBE_TIMEOUT * 10 + 5 )) waited=0
+    while [ "$waited" -lt "$max_ticks" ]; do
+        if ls "$tmp"/ok_* >/dev/null 2>&1; then
+            local first t m
+            first=$(cat "$tmp"/ok_* | sort -n | head -1)
+            t=$(echo "$first" | awk '{print $1}')
+            m=$(echo "$first" | awk '{print $2}')
+            best="$m"; echo "  ⚡ 首个可用: ${m}  ${t}ms" >&2
+            break
+        fi
+        local alive=0
+        for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null && alive=$((alive+1)); done
+        [ "$alive" -eq 0 ] && break
+        sleep 0.1; waited=$((waited + 1))
+    done
+
+    for p in "${pids[@]}"; do
+        pkill -TERM -P "$p" 2>/dev/null; kill -TERM "$p" 2>/dev/null
+    done
+    wait 2>/dev/null
+    if [ -z "$best" ] && ls "$tmp"/fail_* >/dev/null 2>&1; then
+        for f in "$tmp"/fail_*; do echo "  ❌ $(cat "$f")  不可用" >&2; done
+    fi
+    rm -rf "$tmp"
+    echo "$best"
+}
+
+download_asset() {
+    local url fname best
+    url=$(strip_proxy "$1")
+    fname=$(basename "$url" | sed 's/[?].*//')
+    echo "识别为资产直链: $fname"
+    echo "原始链接: $url"
+    if [ -n "$FORCE_MIRROR" ]; then
+        echo "🎯 强制使用镜像，跳过测速"
+    else
+        echo "竞速探测 ${#MIRRORS[@]} 个镜像..."
+    fi
+    best=$(pick_best_mirror "$url" file)
+    echo "----------------------------------------"
+    if [ -z "$best" ]; then
+        echo "所有镜像不可用，尝试直连..."
+        exec curl -L -o "$fname" "$url"
+    fi
+    echo "使用镜像: ${best}"
+    echo "下载到: $(pwd)/${fname}"
+    exec curl -L -o "$fname" "${best}${url}"
+}
+
+list_releases() {
+    local repo="$1" all_mode="${2:-0}" endpoint resp
+    [ -z "$repo" ] && { echo "❌ 无法提取 owner/repo"; exit 1; }
+    if [ "$all_mode" = "1" ]; then
+        echo "解析仓库: ${repo}  (全部 Releases，最多 100 条)"
+        endpoint="releases?per_page=100"
+    else
+        echo "解析仓库: ${repo}  (最新 Release)"
+        endpoint="releases/latest"
+    fi
+    echo "----------------------------------------"
+    resp=$(curl -sL "${API_PROXY}https://api.github.com/repos/${repo}/${endpoint}")
+    if ! echo "$resp" | jq -e . >/dev/null 2>&1; then
+        echo "API 代理返回非 JSON，尝试直连..." >&2
+        resp=$(curl -sL "https://api.github.com/repos/${repo}/${endpoint}")
+    fi
+    echo "$resp" | jq -r --arg prefix "$ACCEL_PREFIX" '
+      def fmt($p):
+        "🏷️  \(.tag_name)  \(.name // "无标题")  [\(.published_at)]",
+        (if .assets | length > 0 then
+           .assets[] | "   📦 \(.name)  (\(.size/1024/1024|floor)MB)\n      \($p + .browser_download_url)"
+         else "   (此版本无上传的资产文件)" end),
+        "---";
+      if type == "object" and .message then "❌ API 返回错误: \(.message)"
+      elif type == "array" then
+        if length == 0 then "ℹ️  该仓库暂无 Release。"
+        else .[] | fmt($prefix) end
+      elif type == "object" and .tag_name then fmt($prefix)
+      else "❌ 无法解析 API 响应。" end
+    '
+}
+
+git_accel() {
+    local -a ARGS=("$@")
+    local url_pos=-1 i=0 a
+
+    # 动态查找 URL 位置（不再假设在最后一位）
+    for a in "${ARGS[@]}"; do
+        [[ "$a" == http* ]] && url_pos=$i
+        i=$((i + 1))
+    done
+    if [ "$url_pos" -lt 0 ]; then
+        exec git "$@"
+    fi
+
+    local repo_url
+    repo_url=$(strip_proxy "${ARGS[$url_pos]}")
+    echo "原始链接: $repo_url"
+
+    if [ -n "$FORCE_MIRROR" ]; then
+        echo "🎯 强制使用镜像，跳过测速"
+    else
+        echo "竞速探测 ${#MIRRORS[@]} 个镜像..."
+    fi
+
+    local best
+    best=$(pick_best_mirror "$repo_url" git)
+    echo "----------------------------------------"
+    if [ -z "$best" ]; then
+        echo "所有镜像不可用，尝试直连..."
+        ARGS[$url_pos]="$repo_url"
+        exec git "${ARGS[@]}"
+    fi
+    echo "使用镜像: ${best}"
+    ARGS[$url_pos]="${best}${repo_url}"
+
+    # 非 clone：直接 exec（pull/push/fetch 等走原 remote，不受影响）
+    if [ "${ARGS[0]}" != "clone" ]; then
+        exec git "${ARGS[@]}"
+    fi
+
+    # clone：先推断目标目录
+    local target_dir=""
+    local next_pos=$((url_pos + 1))
+    if [ "$next_pos" -lt "${#ARGS[@]}" ]; then
+        local next_arg="${ARGS[$next_pos]}"
+        [[ "$next_arg" != -* ]] && target_dir="$next_arg"
+    fi
+    [ -z "$target_dir" ] && target_dir=$(basename "$repo_url" .git)
+
+    # 执行 clone
+    git "${ARGS[@]}"
+    local rc=$?
+
+    # 成功后还原 remote
+    if [ "$rc" -eq 0 ] && [ -d "$target_dir/.git" ]; then
+        git -C "$target_dir" remote set-url origin "$repo_url"
+        echo "✅ remote origin 已还原为: $repo_url"
+    fi
+    exit "$rc"
+}
+
+# ===== 主逻辑 =====
+ALL_MODE=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -a) ALL_MODE=1; shift ;;
+        -[0-9]*)
+            IDX="${1#-}"
+            if ! [[ "$IDX" =~ ^[0-9]+$ ]] || [ "$IDX" -lt 1 ] || [ "$IDX" -gt "${#MIRRORS[@]}" ]; then
+                echo "❌ 镜像编号超出范围 (1-${#MIRRORS[@]})"; exit 1
+            fi
+            FORCE_MIRROR="${MIRRORS[$((IDX - 1))]}"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) break ;;
+    esac
+done
+
+[ -z "$1" ] && { usage; exit 1; }
+
+FIRST="$1"; LAST="${!#}"
+
+if [[ "$FIRST" == http* ]]; then
+    URL=$(strip_proxy "$FIRST"); GIT_MODE=0
+elif [[ "$LAST" == http* ]]; then
+    URL=$(strip_proxy "$LAST"); GIT_MODE=1
+else
+    exec git "$@"
+fi
+
+case "$URL" in
+    */releases/download/*|*/releases/latest/download/*|https://raw.githubusercontent.com/\*\)
+        download_asset "$URL" ;;
+    */releases*)
+        list_releases "$(extract_repo "$URL")" "$ALL_MODE" ;;
+    *)
+        if [ "$GIT_MODE" = 1 ]; then
+            git_accel "$@"
+        else
+            git_accel clone "$URL"
+        fi ;;
+esac

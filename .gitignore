@@ -1,0 +1,21 @@
+# 运行时产物目录和索引，由 dk index / dk build 生成
+/modules/
+/modules.json
+
+# 构建垃圾（如果某些模块编译到源码目录）
+source-code/**/target/
+source-code/**/build/
+source-code/**/__pycache__/
+source-code/**/*.o
+source-code/**/*.tmp
+
+# Rust
+target/
+
+# 临时文件
+*.swp
+*.swo
+*~
+
+# 开发者标记
+/dev

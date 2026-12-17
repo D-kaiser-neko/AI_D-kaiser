@@ -1,0 +1,10 @@
+{
+  "nimail": {
+    "version": "0.1.0",
+    "type": "shell",
+    "entry": "mail.sh",
+    "aliases": ["tempmail", "临时邮箱"],
+    "description": "NiMail.cn 十分钟临时邮箱 CLI（自动提取验证码）",
+    "passthrough": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "spark-mcp": {
+    "version": "0.1.0",
+    "type": "go",
+    "entry": "spark-mcp",
+    "aliases": ["spark", "星火"],
+    "description": "讯飞星火 AI 对话 CLI（支持 MCP 文件系统工具）",
+    "passthrough": true
+  }
+}

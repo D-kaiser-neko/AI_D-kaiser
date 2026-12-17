@@ -1,0 +1,10 @@
+{
+  "infile": {
+    "version": "1.1.0",
+    "type": "c",
+    "entry": "infile",
+    "aliases": ["file-inject", "文件注入"],
+    "description": "文件注入工具（把数据写入/合并到目标文件指定偏移）",
+    "passthrough": true
+  }
+}

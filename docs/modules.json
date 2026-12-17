@@ -1,0 +1,66 @@
+{
+  "generated_at": "2026-12-16T12:00:00+08:00",
+  "tools": {
+    "binde": {
+      "path": "modules/binde/binde",
+      "version": "0.1.0",
+      "type": "go",
+      "description": "binde 二进制解包工具",
+      "aliases": ["binde解包", "解包"],
+      "source": "binde二进制解包"
+    },
+    "krkr-pimg": {
+      "path": "modules/krkr-pimg/krkr-pimg",
+      "version": "0.1.0",
+      "type": "rust",
+      "description": "krkr CG 合并",
+      "aliases": ["krkr-CG"],
+      "source": "krkr-extract-termux"
+    },
+    "krkr-tjs": {
+      "path": "modules/krkr-tjs/krkr-tjs",
+      "version": "0.1.0",
+      "type": "rust",
+      "description": "tjs2 反编译",
+      "aliases": ["tjs2"],
+      "source": "krkr-extract-termux"
+    },
+    "krkr-voice": {
+      "path": "modules/krkr-voice/krkr-voice",
+      "version": "0.1.0",
+      "type": "rust",
+      "description": "语音合成",
+      "aliases": ["talk-to-voice"],
+      "source": "krkr-extract-termux"
+    },
+    "qwen2.5": {
+      "path": "modules/qwen2.5/qwen2.5.sh",
+      "version": "0.1.0",
+      "type": "shell",
+      "description": "Qwen2.5 本地推理",
+      "aliases": [],
+      "source": "菜单/AI类"
+    },
+    "ai": {
+      "path": "modules/ai/ai.sh",
+      "version": "0.1.0",
+      "type": "shell",
+      "description": "AI 辅助工具",
+      "aliases": [],
+      "source": "菜单/AI类"
+    }
+  },
+  "alias_index": {
+    "binde": "binde",
+    "binde解包": "binde",
+    "解包": "binde",
+    "krkr-pimg": "krkr-pimg",
+    "krkr-CG": "krkr-pimg",
+    "krkr-tjs": "krkr-tjs",
+    "tjs2": "krkr-tjs",
+    "krkr-voice": "krkr-voice",
+    "talk-to-voice": "krkr-voice",
+    "qwen2.5": "qwen2.5",
+    "ai": "ai"
+  }
+}

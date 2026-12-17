@@ -1,0 +1,10 @@
+{
+  "ons": {
+    "version": "1.0.0",
+    "type": "go",
+    "entry": "ons",
+    "aliases": ["ons解包"],
+    "description": "ONScripter 归档解包/封包（XOR 0x84，图像/音频提取）",
+    "passthrough": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "gitfast": {
+    "version": "0.1.0",
+    "type": "shell",
+    "entry": "gf",
+    "aliases": ["gf"],
+    "description": "自动用最快镜像进行git clone",
+    "passthrough": true
+  }
+}
